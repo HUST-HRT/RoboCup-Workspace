@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package>
+  <name>trainodom</name>
+  <version>0.0.0</version>
+  <description>Predict base velocity from learned model and publish velocity topic</description>
+  <maintainer email="1903330160@qq.com">maintainer</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <build_depend>rospy</build_depend>
+  <build_depend>std_msgs</build_depend>
+  <build_depend>geometry_msgs</build_depend>
+
+  <run_depend>rospy</run_depend>
+  <run_depend>std_msgs</run_depend>
+  <run_depend>geometry_msgs</run_depend>
+  <build_depend>livelybot_msg</build_depend>
+  <run_depend>livelybot_msg</run_depend>
+</package>

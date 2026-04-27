@@ -1,0 +1,14 @@
+<!-- dwhistle/launch/default.launch -->
+<launch>
+    <!-- 哨音检测节点参数配置 -->
+    <node name="whistle_detector_node" pkg="dwhistle" type="whistle_detector_node" output="screen">
+        <!-- 采样率（Hz），必须与 PulseAudio 实际采样率一致 -->
+        <param name="sample_rate" value="44100"/>
+        <!-- 帧大小（样本数），需为 2 的幂 -->
+        <param name="frame_size" value="2048"/>
+        <!-- 哨音判定阈值（能量占比） -->
+        <param name="threshold" value="0.7"/>
+        <!-- 音频设备名称（留空表示使用 PulseAudio 默认设备） -->
+        <param name="audio_device" value=""/>
+    </node>
+</launch>

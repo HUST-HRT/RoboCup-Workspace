@@ -1,0 +1,17 @@
+{
+  "dataset_dir": "/home/hrt/RobocupOdom/odom_dataset",
+  "target_key": "base_vel_body",
+  "output_dir": "/home/hrt/RobocupOdom/trained_models",
+  "seq_len": 10,
+  "hidden_dim": 128,
+  "num_layers": 2,
+  "dropout": 0.1,
+  "batch_size": 256,
+  "epochs": 30,
+  "lr": 0.001,
+  "val_ratio": 0.1,
+  "seed": 42,
+  "num_workers": 0,
+  "best_val_loss": 0.014113898962163009,
+  "input_dim": 46
+}
