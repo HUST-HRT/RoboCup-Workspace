@@ -5,3 +5,7 @@ lib/build
 core/.catkin_workspace
 lib/.catkin_workspace
 core/src/dconfig/global.yml
+
+.vscode/
+.idea/
+.DS_Store
