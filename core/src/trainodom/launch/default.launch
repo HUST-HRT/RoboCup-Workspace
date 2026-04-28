@@ -1,0 +1,3 @@
+<launch>
+	<node pkg="trainodom" type="real_velocity_estimator.py" name="predict_velocity" output="screen"/>
+</launch>
