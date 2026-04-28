@@ -1,7 +1,7 @@
 dvision:
   field_model:
-    field_length:           900
-    field_width:            600
+    field_length:           1400
+    field_width:            900
     goal_depth:             60
     goal_width:             260
     goal_height:            180

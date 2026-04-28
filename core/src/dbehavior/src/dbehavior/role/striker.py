@@ -25,7 +25,7 @@ class StrikerBrain(Skill):
 
     def __init__(self, bb, goal_time_out=30):
         super(StrikerBrain, self).__init__(bb)
-        self.magic_y = -30 #self.magic_y = -50
+        self.magic_y = -40 #self.magic_y = -50
         if bb.param.attack_right:
             self.target = VecPos(550, self.magic_y)
         else:

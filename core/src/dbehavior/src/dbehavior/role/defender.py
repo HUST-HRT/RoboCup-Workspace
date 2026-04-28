@@ -8,18 +8,18 @@ from dbehavior.btree.leaf import (LowerBoardReconnected, IMUInitialized,
                                   MotionReStable)
 from dbehavior.btree.decorator import Invert
 from dbehavior.btree.core import Status
-from dbehavior.btree.leaf import ConditionLeaf
 from dbehavior.btree.leaf import (LowerBoardReconnected, IMUInitialized,
                                   ReEntryOccurred, ReEntryLocalization,
                                   GotInitPos, GotOutOfInitPos, BallSeen,
-                                  TeamBallSeen, MotionReStable, Kicking)
+                                  TeamBallSeen, MotionReStable, Kicking, KickSuccess)
 from dbehavior.core import Role, Skill, Do
 from dbehavior.skill import (PrepareIMU, Attack, ScanField, ScanFieldNew,
                              FindBall, SeekBall, SearchBall, TrackBall,
                              InitialParticles, GoToInitPos, EntryScanField,
-                             ScanFieldDown, GoKick, KickHead)#新导入的技能GoKick和KickHead，辅助PassToStriker技能
-from dbehavior.util import VecPos, log as Logger
+                             ScanFieldDown)
+from dbehavior.util import VecPos, Timer
 from dbehavior.util.mathutil import degree_between, get_magnitude
+import random
 
 
 class BallInDefendZone(ConditionLeaf):
@@ -27,63 +27,86 @@ class BallInDefendZone(ConditionLeaf):
     def __init__(self):
         super(BallInDefendZone, self).__init__()
         self.defend_radius = 150
-        self.half_field_tol = 50  
+        self.half_field_tol = 50
 
     def condition(self):
-        see_ball = self.get_bb().vision_info.see_ball or self.get_bb(
-        ).team_ball_seen
-        if see_ball:
-            ball_global = self.get_bb().ball_global
-            ball_field = self.get_bb().ball_field
-            ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
-                               (not self.get_bb().param.attack_right \
-                                 and ball_global.x > self.half_field_tol)
-            close_to_ball = get_magnitude(ball_field) <= self.defend_radius
-            return ball_in_our_half and close_to_ball  # Fixed to only our half
+        # Priority: team ball global first, then own vision
+        if self.get_bb().team_ball_seen:
+            ball_global = self.get_bb().team_ball_global
+            ball_field = self.get_bb().team_ball_field
+        elif self.get_bb().vision_info.see_ball:
+            ball_global = self.get_bb().vision_info.ball_global
+            ball_field = self.get_bb().vision_info.ball_field
         else:
             return False
-        # if ball is seen, and it's in our half field or near the robot
-        #it's in our defending zone
-        ball_global = self.get_bb().ball_global
-        ball_field = self.get_bb().ball_field
-        ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < self.half_field_tol) or \
-                           (not self.get_bb().param.attack_right and ball_global.x > self.half_field_tol)
+
+        if ball_global is None or ball_field is None:
+            return False
+
+        ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
+                           (not self.get_bb().param.attack_right \
+                             and ball_global.x > self.half_field_tol)
         close_to_ball = get_magnitude(ball_field) <= self.defend_radius
-        return ball_in_our_half or close_to_ball
+        return ball_in_our_half and close_to_ball
 
 
 class BallInOurHalf(ConditionLeaf):
 
     def __init__(self):
         super(BallInOurHalf, self).__init__()
-        self.half_field_tol = 50
+        self.half_field_tol = 0
 
     def condition(self):
-        see_ball = self.get_bb().vision_info.see_ball or self.get_bb().team_ball_seen
-        if see_ball:
-            ball_global = self.get_bb().ball_global
-            ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
-                               (not self.get_bb().param.attack_right and ball_global.x > self.half_field_tol)
-            return ball_in_our_half
+        # Priority: team ball global first, then own vision
+        if self.get_bb().team_ball_seen:
+            ball_global = self.get_bb().team_ball_global
+        elif self.get_bb().vision_info.see_ball:
+            ball_global = self.get_bb().vision_info.ball_global
         else:
             return False
+
+        if ball_global is None:
+            return False
+
+        ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
+                           (not self.get_bb().param.attack_right and ball_global.x > self.half_field_tol)
+        return ball_in_our_half
 
 
 class BallOutOfOurHalf(ConditionLeaf):
 
     def __init__(self):
         super(BallOutOfOurHalf, self).__init__()
-        self.half_field_tol = 100  # 更宽松的退出条件，避免频繁切换
+        self.half_field_tol = 0
 
     def condition(self):
-        see_ball = self.get_bb().vision_info.see_ball or self.get_bb().team_ball_seen
-        if see_ball:
-            ball_global = self.get_bb().ball_global
-            ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
-                               (not self.get_bb().param.attack_right and ball_global.x > self.half_field_tol)
-            return not ball_in_our_half  # 球不在我们半场
+        # Priority: team ball global first, then own vision
+        if self.get_bb().team_ball_seen:
+            ball_global = self.get_bb().team_ball_global
+        elif self.get_bb().vision_info.see_ball:
+            ball_global = self.get_bb().vision_info.ball_global
         else:
-            return True  # 球不可见时也退出
+            return True  # If no ball info, assume ball is out of our half
+
+        if ball_global is None:
+            return True
+
+        ball_in_our_half = (self.get_bb().param.attack_right and ball_global.x < -self.half_field_tol) or \
+                           (not self.get_bb().param.attack_right and ball_global.x > self.half_field_tol)
+        return not ball_in_our_half
+
+
+class FindStriker(ConditionLeaf):
+
+    def condition(self):
+        striker_id = self.get_bb().online_striker
+        striker_info = None
+        if striker_id != 0:
+            striker_info = self.get_bb().get_team_info(striker_id)
+
+        result = striker_id != 0 and striker_info is not None
+        print(f"[DEBUG FindStriker] striker_id={striker_id}, striker_info={'present' if striker_info else 'missing'}, result={result}")
+        return result
 
 
 class DefenderBrain(Skill):
@@ -101,7 +124,7 @@ class DefenderBrain(Skill):
         else:
             self.target = VecPos(-550, self.magic_y)
 
-    def execute(self):    
+    def execute(self):
         if self.bb.ball_global is not None:
             ball_global = VecPos.from_vector3(self.bb.ball_global)
             ball_field = VecPos.from_vector3(self.bb.ball_field)
@@ -111,76 +134,149 @@ class DefenderBrain(Skill):
                     robot_pos.x) and get_magnitude(ball_field) > 30:
                 r2b = ball_global - robot_pos
                 target = ball_global + r2b.normalize(self.defend_radius)
-                # 确保防守目标不会超出己方半场边界
-                if self.bb.param.attack_right:
-                    target.x = max(target.x, -50)  # 不超过己方半场边界
-                else:
-                    target.x = min(target.x, 50)   # 不超过己方半场边界
                 target.z = degree_between(ball_global, robot_pos)
-                self.bb.attack_target = target  # target设置在球前defend_radius距离处
-                Logger.info('DefenderBrain set ball-based attack_target=(%.1f, %.1f) ball_global=(%.1f, %.1f) robot=(%.1f, %.1f)',
-                            self.bb.attack_target.x, self.bb.attack_target.y,
-                            ball_global.x, ball_global.y,
-                            robot_pos.x, robot_pos.y)
+                self.bb.attack_target = target
             else:
-                ball_in_our_half = (self.bb.param.attack_right and ball_global.x < -50) or \
-                                   (not self.bb.param.attack_right and ball_global.x > 50)
-                if ball_in_our_half:
-                    if self.bb.param.attack_right:
-                        self.bb.attack_target = VecPos(550, 0)
-                    else:
-                        self.bb.attack_target = VecPos(-550, 0)
-                    Logger.info('DefenderBrain set fallback attack_target=(%.1f, %.1f) ball_global=(%.1f, %.1f) robot=(%.1f, %.1f)',
-                                self.bb.attack_target.x, self.bb.attack_target.y,
-                                ball_global.x, ball_global.y,
-                                robot_pos.x, robot_pos.y)
+                if self.bb.param.attack_right:
+                    self.bb.attack_target = VecPos(550, 0)
                 else:
-                    Logger.info('DefenderBrain keep current attack_target=(%.1f, %.1f) ball_global=(%.1f, %.1f) robot=(%.1f, %.1f)',
-                                self.bb.attack_target.x, self.bb.attack_target.y,
-                                ball_global.x, ball_global.y,
-                                robot_pos.x, robot_pos.y)
+                    self.bb.attack_target = VecPos(-550, 0)
         else:
-            # 球不可见时，保持当前target不变，让其他分支控制
-            Logger.info('DefenderBrain no ball visible, current attack_target=(%.1f, %.1f)',
-                        self.bb.attack_target.x, self.bb.attack_target.y)
+            if self.bb.param.attack_right:
+                self.bb.attack_target = VecPos(550, 0)
+            else:
+                self.bb.attack_target = VecPos(-550, 0)
+
         self.bb.kick_enabled = True
         return Status.RUNNING
-
-#修改：增加朝striker传球的技能PassToStriker 
-class PassToStriker(DynamicGuardSelector):
     
-    def __init__(self, bb):
-        children = [
-            (KickHead(bb), Kicking()),
-            (GoKick(bb), None)
-        ]
-        super(PassToStriker, self).__init__(children)
+class StrikerBrain(Skill):
+    """
+    Determine attack target.
+    """
 
-    def run(self):
-        # Set target before delegating to parent's run()
-        striker_id = self.get_bb().online_striker
-        if striker_id != 0:
-            striker_info = self.get_bb().get_team_info(striker_id)
-            if striker_info:
-                self.get_bb().attack_target = VecPos.from_vector3(striker_info.dest)
-                Logger.info('PassToStriker set attack_target to striker %s dest=(%.1f, %.1f)',
-                            striker_id,
-                            self.get_bb().attack_target.x,
-                            self.get_bb().attack_target.y)
-            else:
-                Logger.warning('PassToStriker striker_id=%s has no team info, fallback to default target', striker_id)
+    def __init__(self, bb, goal_time_out=30):
+        super(StrikerBrain, self).__init__(bb)
+        self.magic_y = 0
+        if bb.param.attack_right:
+            self.target = VecPos(550, self.magic_y)
         else:
-            if self.get_bb().param.attack_right:
-                self.get_bb().attack_target = VecPos(550, 0)
+            self.target = VecPos(-550, self.magic_y)
+        bb.attack_target = self.target
+        self.goals_mid = []
+        self.num_to_determine = 5
+        self.goal_timer = Timer()
+        self.goal_time_out = goal_time_out
+        self.use_goal_target = False
+        self.left_coef = 1
+        self.right_coef = 1
+        self.random_side = (random.randint(0,1)-0.5)*2
+
+    def execute(self):
+        x = self.bb.vision_info.robot_pos.x
+        y = self.bb.vision_info.robot_pos.y
+        ballx = self.bb.vision_info.ball_global.x
+        bally = self.bb.vision_info.ball_global.y
+
+        if self.goal_timer.elapsed() > self.goal_time_out:
+            self.use_goal_target = False
+            self.goals_mid = []
+            self.goal_timer.restart()
+        my_goal = None
+        if self.bb.vision_info.see_goal:
+            if self.bb.param.attack_right:
+                my_goal = self.bb.vision_info.goal_global.x < 0
             else:
-                self.get_bb().attack_target = VecPos(-550, 0)
-            Logger.info('PassToStriker set fallback attack_target=(%.1f, %.1f)',
-                        self.get_bb().attack_target.x,
-                        self.get_bb().attack_target.y)
+                my_goal = self.bb.vision_info.goal_global.x > 0
+
+        # if self.bb.vision_info.see_goal and not my_goal:
+        #     goal = VecPos.from_vector3(self.bb.vision_info.goal_global)
+        #     self.goals_mid.append(goal)
+        #     if len(self.goals_mid) > self.num_to_determine:
+        #         self.target = VecPos()
+        #         for pt in self.goals_mid:
+        #             self.target.x += pt.x
+        #             self.target.y += pt.y
+        #         self.target.x /= len(self.goals_mid)
+        #         self.target.y /= len(self.goals_mid)
+        #         self.bb.attack_target = self.target
+        #         # Shoot into the goal deeper
+        #         self.target.x += self.target.x / abs(self.target.x) * 100
+        #         self.goals_mid = []
+        #         self.use_goal_target = True
+        #         self.goal_timer.restart()
+        # elif not self.use_goal_target:
         
-        return super(PassToStriker, self).run()
+        if self.bb.target_used:
+            
+            # set target.x
+            if fabs(ballx) < 250 or fabs(bally) < 100:
+                if self.bb.param.attack_right:
+                    self.target.x = 550
+                else:
+                    self.target.x = -550
+            elif fabs(ballx) > 300 and fabs(bally) > 150:
+                if self.bb.param.attack_right:
+                    self.target.x = 450
+                else:
+                    self.target.x = -450
+            else:
+                if fabs(x) > fabs(self.target.x):
+                    self.target.x += self.target.x / abs(self.target.x) * 70
+
+            # set target.y
+            if fabs(ballx) > 300 and fabs(bally) > 100:
+                # print("target used: set y to magic_y")
+                # self.target.y = -bally / abs(bally) * self.magic_y
+                self.target.y = bally / abs(bally) * self.magic_y
+            elif fabs(ballx) < 250:
+                if bally > 70:
+                    self.target.y = self.magic_y
+                elif bally < -70:
+                    self.target.y = -self.magic_y
+
+                # if fabs(bally) > self.bb.param.goal_width / 2:
+                #     self.target.x -= 100
+                # elif fabs(ballx) > 300:
+                #     pass
+                # if fabs(bally) > self.bb.param.goal_width / 2:
+                #     self.target.x += 100
+            # if fabs(ballx) > 300:
+
+            # if fabs(ballx) > 200 and fabs(y) < 70 and fabs(self.target.y) == 30:
+            #     self.target.y *= 2
+            self.bb.target_used = False
+
+        self.bb.target_used = True
+        self.bb.attack_target = self.target
+
+        # enable kicking
+        self.bb.kick_enabled = True
+
+        # Don't kick straight when kickoff
+        if self.bb.gc_info.kickoff and self.bb.timer_gc_playing.elapsed() < 15:
+            if self.bb.param.attack_right:
+                self.bb.attack_target = VecPos(550, 320 * self.random_side)
+            else:
+                self.bb.attack_target = VecPos(-550, 320 * self.random_side)
+
+        return Status.RUNNING
 
 
+class Strike(Parallel):
+
+    def __init__(self, bb):
+        args = (StrikerBrain(bb),
+                DynamicGuardSelector([
+                    (Attack(bb),
+                     GuardSelector(BallSeen(), TeamBallSeen(), Kicking())),
+                    # (FindLastBall(bb), BallLostRecent()),
+                    # (Parallel(GoToInitPos(bb), FindBall(bb)),
+                    #  GuardSequence(ReEntrying(), Invert(BallSeen()))),
+                    (SeekBall(bb), None),
+                ]))
+        super(Strike, self).__init__(*args)
+    
 class DefendBall(DynamicGuardSelector):
 
     def __init__(self, bb):
@@ -206,19 +302,37 @@ class Defend(Parallel):
         ]))
         super(Defend, self).__init__(*args)
 
-#simpledefend的逻辑修改：增加了当球在防守区域内时朝striker传球的技能PassToStriker，并且当球不在防守区域内时才执行原来的Attack技能
+
 class SimpleDefendBall(DynamicGuardSelector):
+    """
+    Defender decision logic (priority order):
+    1. Ball in our half + ball seen -> Attack (clear to goal center)
+    2. Ball not seen -> SeekBall
+    3. Ball seen but not in our half:
+       - Not at init pos -> GoToInitPos first, then crouch + seek ball
+       - Already at init pos -> crouch + seek ball
+    4. Ball seen (in our half, fallback) -> Attack + track ball
+    5. Fallback -> SeekBall
+    """
 
     def __init__(self, bb):
         children = [
-            (PassToStriker(bb), BallInDefendZone(), Invert(BallInOurHalf())),
-            (Parallel(Attack(bb), TrackBall(bb)), BallInOurHalf(), Invert(BallInOurHalf())),
-            (Parallel(GoToInitPos(bb), FindBall(bb)), Invert(BallInOurHalf()), BallOutOfOurHalf()),
-            (SeekBall(bb), None, None),
+           
+            (Parallel(Attack(bb), TrackBall(bb)),
+             GuardSequence(BallInOurHalf(), BallSeen())),
+            (SeekBall(bb), Invert(BallSeen())),
+            (DynamicGuardSelector([
+                (GuardSequence(
+                    GoToInitPos(bb),
+                    Parallel(Do(bb), SeekBall(bb))),
+                 Invert(GotInitPos())),
+                (Parallel(Do(bb), SeekBall(bb)),
+                 None),
+            ]), GuardSequence(BallSeen(), BallOutOfOurHalf())),
+            (Parallel(Attack(bb), TrackBall(bb)), BallSeen()),
+            (SeekBall(bb), None),
         ]
-        super(SimpleDefendBall, self).__init__(children,
-                                               buffer_size=5,
-                                               use_exit=True)
+        super(SimpleDefendBall, self).__init__(children, buffer_size=5)
 
 
 class SimpleDefend(Parallel):
@@ -245,7 +359,8 @@ class Defender(Role):
             (Parallel(GoToInitPos(bb), FindBall(bb)),
              GuardSequence(ReEntryOccurred(), Invert(BallSeen()))),
             (ScanFieldNew(bb), MotionReStable()),
-            (SimpleDefend(bb), None)
+            (SimpleDefend(bb), FindStriker()),
+            (Strike(bb), Invert(FindStriker()))
         ])
 
         self.add_child(root)

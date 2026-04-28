@@ -1,6 +1,5 @@
 #include <ros/ros.h>
 #include <geometry_msgs/Twist.h>
-#include <geometry_msgs/TwistStamped.h>
 #include <nav_msgs/Odometry.h>
 #include <std_msgs/Float64.h>
 #include <sensor_msgs/Imu.h>
@@ -99,8 +98,7 @@ public:
         rx_yaw_sub_ = nh_.subscribe("/livelybot_real_real/Head_Yaw_controller/state", 1, &IntegratedNode::yawCallback, this);
         imu_sub_ = nh_.subscribe("/imu/data", 1, &IntegratedNode::imuCallback, this);
         tx_sub_ = nh_.subscribe("/dbehavior_" + std::to_string(robotId) + "/ActionCommand", 1, &IntegratedNode::actionCallback, this);
-        // subscribe to predicted velocity published by the model (trainodom estimator)
-        cmd_vel_sub_ = nh_.subscribe("/odom_velocity_estimate", 10, &IntegratedNode::cmdVelCallback, this);
+        cmd_vel_sub_ = nh_.subscribe("/cmd_vel", 10, &IntegratedNode::cmdVelCallback, this);
 
         // 发布话题 - 移除 odom_pub_
         motion_pub_ = nh_.advertise<dmsgs::MotionInfo>("/dmotion_" + std::to_string(robotId) + "/MotionInfo", 1);
@@ -330,11 +328,11 @@ private:
         // 更新MotionInfo中的里程计数据
         //速度大于0时里程计x_的系数90，小于0时系数为30
         if(vx_ > 0) {
-            motion_info_.odometry.x = 150 * x_;
+            motion_info_.odometry.x = 80 * x_; // 原80
         } else {
-            motion_info_.odometry.x = 150 * x_;
+            motion_info_.odometry.x = 70 * x_; // 原70
         }
-        motion_info_.odometry.y = 150 * y_;
+        motion_info_.odometry.y = 100 * y_;
         motion_info_.odometry.z = 0.0;  // 2D平面，z=0
     }
 

@@ -2,8 +2,8 @@ dbehavior:
   role:
    striker:
     start_pos: [-75, -300, 90]
-    init_pos: [-300, 0, 0]
-    kickoff_pos: [-290, 0, 0]
+    init_pos: [-120, 0, 0]
+    kickoff_pos: [-130, 0, 0]
     patrol_pos_a: [150, -130, 0]
     patrol_pos_b: [300, -130, 180]
     team_radius: 100
@@ -15,8 +15,8 @@ dbehavior:
     patrol_pos_b: [300, 130, 180]
     team_radius: 150
    defender:
-    start_pos: [-300, -300, 90]
-    init_pos: [-300, 0, 0]
+    start_pos: [-200, -300, 90]
+    init_pos: [-330, -50,0]
     patrol_pos_a: [-200, -200, 90]
     patrol_pos_b: [-200, 200, -90]
     team_radius: 200

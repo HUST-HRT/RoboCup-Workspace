@@ -6,18 +6,18 @@ from dbehavior.btree.leaf import (LowerBoardReconnected, IMUInitialized,
                                   GCNormalPlaying, GCFinished, GCSet,
                                   GCFreeKick, GCPenaltyShoot, ResetPos,
                                   GCConnectionInited, GCNonKickOffPending,
-                                  MotionReStable, BallSeen, TeamBallSeen, 
+                                  MotionReStable, BallSeen, TeamBallSeen,
                                   GCKickOffSupporterDelay, GCNonKickOffPlaying,
                                   GCOurThrowIn, GCEnemyThrowIn)
 from dbehavior.btree.decorator import Invert
 from dbehavior.btree.core import Status
 from dbehavior.skill import (PrepareIMU, FreeKick, PenaltyShoot,
                              InitialParticles, ReEntry, InitialEntry,
-                             ScanField, ScanFieldNew, AssistBall, 
+                             ScanField, ScanFieldNew, AssistBall,
                              GoFuckPos, FindBall)
 
 from dbehavior.role.striker import Strike
-from dbehavior.role.defender import Defend, SimpleDefend
+from dbehavior.role.defender import Defend, SimpleDefend, FindStriker
 from dbehavior.role.goal_keeper import KeepGoalLogic, GoalKeeper
 
 from functools import partial
@@ -71,10 +71,25 @@ class Game(Role):
         ]))
 
 
+class DefenderSwitch(DynamicGuardSelector):
+    """
+    Dynamic switch between SimpleDefend and Strike based on FindStriker().
+    When a striker teammate is online, execute SimpleDefend (defend + pass to striker).
+    When no striker is online, execute Strike (take offensive role).
+    """
+
+    def __init__(self, bb):
+        children = [
+            (SimpleDefend(bb), FindStriker()),
+            (Strike(bb), Invert(FindStriker())),
+        ]
+        super(DefenderSwitch, self).__init__(children)
+
+
 GCStriker = partial(Game, playing_role=Strike)
 GCSupporter = partial(Game, playing_role=Strike)
 GCGoalKeeper = partial(Game, playing_role=GoalKeeper)
-GCDefender = partial(Game, playing_role=SimpleDefend)
+GCDefender = partial(Game, playing_role=DefenderSwitch)
 
 
 class GCMiss(Skill):

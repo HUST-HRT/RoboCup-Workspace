@@ -30,7 +30,7 @@ def print_status(blackboard):
 if __name__ == '__main__':
     # initialize ROS node
     rospy.init_node('behavior_node', log_level=rospy.INFO)
-    rate = rospy.Rate(30)
+    rate = rospy.Rate(15)
 
     # initialize behavior
     bb = DBlackboard()

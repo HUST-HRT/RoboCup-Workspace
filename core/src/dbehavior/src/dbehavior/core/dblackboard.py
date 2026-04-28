@@ -323,6 +323,7 @@ class DBlackboard(Blackboard):
             self.timer_state2_normal = Timer()
 
         self.gc_info = msg
+
         if msg.state in [GCInfo.STATE_INITIAL, GCInfo.STATE_READY]:
             self.kickoff_bypassed = False
 

@@ -312,7 +312,7 @@ int main(int argc, char **argv) {
     const double K_LINEAR = 1.0;           // 线速度增益
     const double K_ANGULAR = 1.0;          // 角速度增益
     const double OUT_SPEED=1.2;      //球在脚底时直接踢的速度     
-    const double CAMERA_YAW_TOLERANCE = Deg2Rad(30); // 机身与摄像头朝向对齐允差
+    const double CAMERA_YAW_TOLERANCE = Deg2Rad(20); // 机身与摄像头朝向对齐允差
     const double CAMERA_YAW_KP = 1.5;
 
     // 盘球用到的参数
@@ -321,7 +321,7 @@ int main(int argc, char **argv) {
     // double dribble_rad_angle_tolerance = 0.174; // 约10度误差，认为已经朝向目标点
     double dribble_dist_to_line_tolerance = 0.1; // 机器人到“球-目标点”直线的垂直距离允差
     double dribble_face_ball_tolerance = Deg2Rad(10);// 机器人面向球的允差
-    double dribble_face_goal_tolerance = Deg2Rad(30);// 机器人面向目标的允差
+    double dribble_face_goal_tolerance = Deg2Rad(20);// 机器人面向目标的允差
     double ball_to_target_tolerance = 0.2; // 球到达目标点的允差
     double dribble_kp_angle = 1.5;
     double dribble_kp_linear = 1;
@@ -370,7 +370,7 @@ int main(int argc, char **argv) {
                 cout << "distance is " << distance << endl;
                 double dist_to_approach = max(0.0, distance - 0.3 - 0.05);
                     double vel_limit = dist_to_approach * 1.0;  // 线性衰减：0.5m距离→ 0.5m/s
-                    vel_limit = min(vel_limit, 0.35);  // 最大速度0.5m/s
+                    vel_limit = min(vel_limit, 0.5);  // 最大速度0.5m/s
                     parameters.stp.vel_cmd[0] = min(parameters.stp.vel_cmd[0], vel_limit);
                 if (distance < 0.3) {
                     parameters.stp.vel_cmd[0] = 0;

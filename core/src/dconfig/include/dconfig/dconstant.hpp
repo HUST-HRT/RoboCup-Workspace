@@ -56,7 +56,7 @@ const int robotGuiBase = 7236;
 const int robotMotionBase = 13892;
 
 const int monitorBroadcastAddressBase = 26333;   // should be monitorVisionBase
-const int TeamInfoBroadcastAddress = 57335;      // should be monitorVisionBase
+const int TeamInfoBroadcastAddress = 10023;      // should be monitorVisionBase
 
 const int NETWORK_FREQ = 30;
 }  // namespace network  // namespace network
